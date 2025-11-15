@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: visitor_logs_db
+    environment:
+      POSTGRES_DB: visitor_logs
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - visitor_logs_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d visitor_logs"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Flask Backend API
+  backend:
+    build: .
+    container_name: visitor_logs_api
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/visitor_logs
+      - SECRET_KEY=your-secret-key-change-in-production
+      - FLASK_ENV=development
+    ports:
+      - "5001:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    networks:
+      - visitor_logs_network
+    command: ["bash", "start.sh"]
+
+volumes:
+  postgres_data:
+
+networks:
+  visitor_logs_network:
+    driver: bridge
